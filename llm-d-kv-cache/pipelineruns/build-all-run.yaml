@@ -1,0 +1,51 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: build-kv-cache-manager-
+  labels:
+    app.kubernetes.io/part-of: llm-d-kv-cache
+spec:
+  pipelineRef:
+    name: build-kv-cache-manager
+  params:
+    - name: git-url
+      value: https://github.com/llm-d/llm-d-kv-cache.git
+    - name: git-revision
+      value: main
+    - name: image-tag
+      value: dev
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
+---
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: build-uds-tokenizer-
+  labels:
+    app.kubernetes.io/part-of: llm-d-kv-cache
+spec:
+  pipelineRef:
+    name: build-uds-tokenizer
+  params:
+    - name: git-url
+      value: https://github.com/llm-d/llm-d-kv-cache.git
+    - name: git-revision
+      value: main
+    - name: image-tag
+      value: dev
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi

@@ -1,0 +1,77 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: build-batch-gateway-apiserver-
+  labels:
+    app.kubernetes.io/part-of: batch-gateway
+spec:
+  pipelineRef:
+    name: build-batch-gateway-apiserver
+  params:
+    - name: git-url
+      value: https://github.com/llm-d-incubation/batch-gateway.git
+    - name: git-revision
+      value: main
+    - name: image-tag
+      value: dev
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
+---
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: build-batch-gateway-processor-
+  labels:
+    app.kubernetes.io/part-of: batch-gateway
+spec:
+  pipelineRef:
+    name: build-batch-gateway-processor
+  params:
+    - name: git-url
+      value: https://github.com/llm-d-incubation/batch-gateway.git
+    - name: git-revision
+      value: main
+    - name: image-tag
+      value: dev
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
+---
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: build-batch-gateway-gc-
+  labels:
+    app.kubernetes.io/part-of: batch-gateway
+spec:
+  pipelineRef:
+    name: build-batch-gateway-gc
+  params:
+    - name: git-url
+      value: https://github.com/llm-d-incubation/batch-gateway.git
+    - name: git-revision
+      value: main
+    - name: image-tag
+      value: dev
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi

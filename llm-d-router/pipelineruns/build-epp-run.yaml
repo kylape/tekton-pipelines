@@ -1,0 +1,25 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: build-epp-
+  labels:
+    app.kubernetes.io/part-of: llm-d-router
+spec:
+  pipelineRef:
+    name: build-epp
+  params:
+    - name: git-url
+      value: https://github.com/llm-d/llm-d-router.git
+    - name: git-revision
+      value: main
+    - name: image-tag
+      value: dev
+  workspaces:
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi

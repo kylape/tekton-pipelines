@@ -1,0 +1,73 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: build-batch-gateway-gc
+  labels:
+    app.kubernetes.io/part-of: batch-gateway
+spec:
+  description: Build the Batch Gateway Garbage Collector image.
+  params:
+    - name: git-url
+      description: Git repository URL
+      type: string
+      default: https://github.com/llm-d-incubation/batch-gateway.git
+    - name: git-revision
+      description: Git revision (branch, tag, or SHA)
+      type: string
+      default: main
+    - name: image-tag
+      description: Image tag
+      type: string
+      default: dev
+    - name: registry
+      description: Container registry
+      type: string
+      default: registry.tekton-registry.svc.cluster.local:5000
+  workspaces:
+    - name: source
+  tasks:
+    - name: git-clone
+      taskRef:
+        resolver: hub
+        params:
+          - name: catalog
+            value: tekton-catalog-tasks
+          - name: type
+            value: artifact
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: version
+            value: "0.9"
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+      workspaces:
+        - name: output
+          workspace: source
+
+    - name: build-image
+      runAfter:
+        - git-clone
+      taskRef:
+        name: buildah
+      params:
+        - name: IMAGE
+          value: $(params.registry)/llm-d/batch-gateway-gc:$(params.image-tag)
+        - name: DOCKERFILE
+          value: docker/Dockerfile.gc
+        - name: BUILD_ARGS
+          value: |
+            TARGETOS=linux
+            TARGETARCH=amd64
+      workspaces:
+        - name: source
+          workspace: source
+
+  results:
+    - name: image-url
+      description: Full URL of the built image
+      value: $(tasks.build-image.results.IMAGE_URL)

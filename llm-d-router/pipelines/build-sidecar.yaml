@@ -1,0 +1,74 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: build-sidecar
+  labels:
+    app.kubernetes.io/part-of: llm-d-router
+spec:
+  description: Build the Sidecar (PD-Sidecar) image.
+  params:
+    - name: git-url
+      description: Git repository URL
+      type: string
+      default: https://github.com/llm-d/llm-d-router.git
+    - name: git-revision
+      description: Git revision (branch, tag, or SHA)
+      type: string
+      default: main
+    - name: image-tag
+      description: Image tag
+      type: string
+      default: dev
+    - name: registry
+      description: Container registry
+      type: string
+      default: registry.tekton-registry.svc.cluster.local:5000
+  workspaces:
+    - name: source
+  tasks:
+    - name: git-clone
+      taskRef:
+        resolver: hub
+        params:
+          - name: catalog
+            value: tekton-catalog-tasks
+          - name: type
+            value: artifact
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: version
+            value: "0.9"
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+      workspaces:
+        - name: output
+          workspace: source
+
+    - name: build-image
+      runAfter:
+        - git-clone
+      taskRef:
+        name: buildah
+      params:
+        - name: IMAGE
+          value: $(params.registry)/llm-d/sidecar:$(params.image-tag)
+        - name: DOCKERFILE
+          value: Dockerfile.sidecar
+        - name: BUILD_ARGS
+          value: |
+            LDFLAGS=-s -w
+            TARGETOS=linux
+            TARGETARCH=amd64
+      workspaces:
+        - name: source
+          workspace: source
+
+  results:
+    - name: image-url
+      description: Full URL of the built image
+      value: $(tasks.build-image.results.IMAGE_URL)

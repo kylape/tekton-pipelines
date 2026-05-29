@@ -1,0 +1,79 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: buildah
+  labels:
+    app.kubernetes.io/part-of: llm-d-router
+spec:
+  description: Build and push a container image using buildah (single arch).
+  params:
+    - name: IMAGE
+      description: Full image reference (registry/repo:tag)
+      type: string
+    - name: DOCKERFILE
+      description: Path to Dockerfile relative to context
+      type: string
+      default: Dockerfile
+    - name: CONTEXT
+      description: Build context path
+      type: string
+      default: .
+    - name: BUILD_ARGS
+      description: Build arguments (KEY=VALUE format, one per line)
+      type: string
+      default: ""
+    - name: TLS_VERIFY
+      description: Verify TLS when pushing
+      type: string
+      default: "false"
+  workspaces:
+    - name: source
+      description: Source code workspace
+  results:
+    - name: IMAGE_DIGEST
+      description: Digest of the built image
+    - name: IMAGE_URL
+      description: Full URL of the pushed image
+  steps:
+    - name: build-and-push
+      image: quay.io/buildah/stable:v1.35
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: STORAGE_DRIVER
+          value: vfs
+      securityContext:
+        capabilities:
+          add:
+            - SETFCAP
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        BUILD_ARGS_FLAGS=()
+        if [[ -n "$(params.BUILD_ARGS)" ]]; then
+          while IFS= read -r line; do
+            [[ -n "$line" ]] && BUILD_ARGS_FLAGS+=("--build-arg" "$line")
+          done <<< "$(params.BUILD_ARGS)"
+        fi
+
+        echo "Building image: $(params.IMAGE)"
+        buildah build \
+          --format oci \
+          --layers \
+          --platform linux/amd64 \
+          "${BUILD_ARGS_FLAGS[@]}" \
+          -f $(params.DOCKERFILE) \
+          -t $(params.IMAGE) \
+          $(params.CONTEXT)
+
+        echo "Pushing image: $(params.IMAGE)"
+        buildah push \
+          --tls-verify=$(params.TLS_VERIFY) \
+          $(params.IMAGE) \
+          docker://$(params.IMAGE)
+
+        DIGEST=$(buildah inspect --format '{{.FromImageDigest}}' $(params.IMAGE) || echo "unknown")
+        echo -n "${DIGEST}" > $(results.IMAGE_DIGEST.path)
+        echo -n "$(params.IMAGE)" > $(results.IMAGE_URL.path)
+
+        echo "Build complete: $(params.IMAGE)"
